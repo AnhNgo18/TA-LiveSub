@@ -1,0 +1,222 @@
+"""Tự dò LM Studio trên máy này và các máy khác trong mạng nhà (port từ remote_lm.py của TA LiveDub).
+
+Máy chạy LM Studio: tab Developer → Start Server + bật "Serve on Local Network" (cổng mặc định 1234).
+Mọi hàm đều chặn: gọi từ luồng nền.
+"""
+import ipaddress
+import json
+import socket
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from .translator import TranslatorError, open_url
+
+PORT = 1234
+DEFAULT_URL = f"http://localhost:{PORT}/v1"
+SETUP_HINT = ("Trên máy chạy LM Studio: tab Developer → bật Start Server và \"Serve on Local Network\" "
+              f"(cổng {PORT}); hai máy cùng một mạng. Windows hỏi tường lửa thì bấm Allow.")
+
+
+class LanError(TranslatorError):
+    def __init__(self, msg, http=None, net=None):
+        super().__init__(msg)
+        self.http, self.net = http, net
+
+
+@dataclass
+class RemoteModel:
+    id: str
+    loaded: bool | None = None   # None = máy chủ không cho biết
+
+
+@dataclass
+class Found:
+    base: str            # http://192.168.1.20:1234 (chưa có /v1)
+    models: int
+    is_this_pc: bool
+
+    @property
+    def host(self) -> str:
+        return urlsplit(self.base).hostname or self.base
+
+    @property
+    def url(self) -> str:
+        return self.base + "/v1"
+
+
+def normalize(raw: str) -> str | None:
+    """ "192.168.1.20" / "192.168.1.20:1234" / "http://may-kia:1234/v1" → "http://192.168.1.20:1234/v1"."""
+    s = (raw or "").strip()
+    if not s:
+        return None
+    if "://" not in s:
+        s = "http://" + s
+    try:
+        u = urlsplit(s)
+        host, port = u.hostname, u.port
+    except ValueError:
+        return None
+    if not host or u.scheme not in ("http", "https"):
+        return None
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{u.scheme}://{host}:{port or PORT}/v1"
+
+
+def base_of(url: str) -> str:
+    """ "http://x:1234/v1" → "http://x:1234"."""
+    u = url.strip().rstrip("/")
+    return u[:-3] if u.endswith("/v1") else u
+
+
+def host_of(url: str) -> str:
+    return urlsplit(url).hostname or url
+
+
+def is_this_pc(host: str) -> bool:
+    return host in ("localhost", "127.0.0.1", "::1") or host in local_ipv4()
+
+
+def get_json(url: str, timeout: float = 4):
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with open_url(req, timeout) as r:
+            return json.loads(r.read(4_000_000).decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        raise LanError(f"HTTP {e.code}", http=e.code) from None
+    except urllib.error.URLError as e:
+        r = e.reason
+        net = ("timeout" if isinstance(r, (socket.timeout, TimeoutError)) else
+               "refused" if isinstance(r, ConnectionRefusedError) else
+               "dns" if isinstance(r, socket.gaierror) else "other")
+        raise LanError(str(r), net=net) from None
+    except (socket.timeout, TimeoutError):
+        raise LanError("timeout", net="timeout") from None
+    except (OSError, ValueError) as e:
+        raise LanError(str(e), net="other") from None
+
+
+def fetch_models(url: str, timeout: float = 4) -> list[RemoteModel]:
+    """Danh sách model của máy chủ. Ưu tiên API riêng của LM Studio (/api/v0/models: biết model nào đang nạp)."""
+    base = base_of(url)
+    try:
+        data = get_json(base + "/api/v0/models", timeout).get("data")
+        if isinstance(data, list):
+            return [RemoteModel(m["id"], (m.get("state") == "loaded") if "state" in m else None)
+                    for m in data if isinstance(m, dict) and m.get("id") and m.get("type") != "embeddings"]
+    except LanError as e:
+        if e.http in (401, 403) or e.net in ("timeout", "refused", "dns"):
+            raise
+    except (AttributeError, KeyError, TypeError):
+        pass
+    try:
+        data = get_json(base + "/v1/models", timeout).get("data")
+    except AttributeError:
+        data = None
+    if not isinstance(data, list):
+        raise LanError("Máy kia trả lời nhưng không phải LM Studio / máy chủ OpenAI-compatible")
+    return [RemoteModel(m["id"]) for m in data
+            if isinstance(m, dict) and m.get("id") and "embed" not in m["id"].lower()]
+
+
+def explain(error: Exception, url: str) -> str:
+    host = host_of(url)
+    if isinstance(error, LanError):
+        if error.http in (401, 403):
+            return "LM Studio ở máy kia đang bật yêu cầu API token: tắt nó (Developer → Server Settings)."
+        if error.net in ("timeout", "refused"):
+            return f"Không kết nối được {host}. {SETUP_HINT}"
+        if error.net == "dns":
+            return f"Không tìm thấy máy {host}. Kiểm tra lại địa chỉ IP."
+    return f"Lỗi kết nối {host}: {error}"
+
+
+def local_ipv4() -> list[str]:
+    """IPv4 mạng nội bộ của máy này (Wi-Fi / LAN), bỏ loopback."""
+    ips = set()
+    try:   # địa chỉ của đường ra mạng chính (UDP connect không gửi gói nào)
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ips.add(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    out = []
+    for ip in ips:
+        try:
+            a = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        if a.is_private and not a.is_loopback and not a.is_link_local:
+            out.append(ip)
+    return sorted(out)
+
+
+def _ip_key(ip: str) -> int:
+    try:
+        return int(ipaddress.ip_address(ip))
+    except ValueError:
+        return 0
+
+
+def scan() -> list[Found]:
+    """Hỏi cổng 1234 của mọi máy cùng dải /24 với máy này (+ chính máy này). Mất vài giây.
+    Máy khác xếp trước, máy này xếp sau cùng."""
+    mine = local_ipv4()
+    targets = {"127.0.0.1"}
+    for ip in mine:
+        prefix = ".".join(ip.split(".")[:3])
+        targets.update(f"{prefix}.{i}" for i in range(1, 255))
+
+    def probe(ip):
+        base = f"http://{ip}:{PORT}"
+        try:
+            get_json(base + "/v1/models", 0.8)   # hỏi nhanh; chỉ máy trả lời mới hỏi kỹ
+            models = fetch_models(base, 3)
+        except Exception:   # noqa: BLE001
+            return None
+        return Found(base, len(models), ip in mine or ip == "127.0.0.1")
+
+    with ThreadPoolExecutor(max_workers=96) as ex:
+        found = [f for f in ex.map(probe, sorted(targets)) if f]
+    # Máy này trả lời cả 127.0.0.1 lẫn IP LAN: giữ một.
+    if any(f.is_this_pc and f.host != "127.0.0.1" for f in found):
+        found = [f for f in found if f.host != "127.0.0.1"]
+    return sorted(found, key=lambda f: (f.is_this_pc, _ip_key(f.host)))
+
+
+def warm_up(url: str, model: str, timeout: float = 120):
+    """Gọi model một lần để LM Studio nạp sẵn (lần đầu nạp mất vài chục giây, quá giới hạn chờ 20 s
+    của lúc dịch). Model sai tên / máy không bật → báo lỗi dễ hiểu."""
+    base = base_of(url)
+    body = {"model": model.strip(), "stream": False, "max_tokens": 4, "temperature": 0,
+            "messages": [{"role": "user", "content": "Reply with OK."}]}
+    req = urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with open_url(req, timeout) as r:
+            r.read()
+    except urllib.error.HTTPError as e:
+        detail = e.read(1500).decode("utf-8", "replace")
+        try:
+            msg = json.loads(detail).get("error")
+            detail = (msg.get("message") if isinstance(msg, dict) else msg) or detail
+        except (ValueError, AttributeError):
+            pass
+        if e.code in (401, 403):
+            raise TranslatorError(explain(LanError("", http=e.code), url)) from None
+        raise TranslatorError(f"LM Studio ở {host_of(url)} báo lỗi với model \"{model}\": {str(detail)[:300]}") from None
+    except urllib.error.URLError as e:
+        r = e.reason
+        net = "timeout" if isinstance(r, (socket.timeout, TimeoutError)) else "refused"
+        raise TranslatorError(explain(LanError(str(r), net=net), url)) from None
+    except (socket.timeout, TimeoutError):
+        raise TranslatorError(f"LM Studio ở {host_of(url)} nạp model quá lâu (hơn {int(timeout)} s).") from None

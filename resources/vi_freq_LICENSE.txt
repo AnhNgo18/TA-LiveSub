@@ -1,0 +1,9 @@
+vi_freq.txt — tần suất chữ tiếng Việt trong phụ đề phim, dùng để sửa dấu thanh OCR đọc nhầm (talivesub/vifix.py).
+
+Nguồn: FrequencyWords của Hermit Dave — https://github.com/hermitdave/FrequencyWords
+        (content/2018/vi/vi_50k.txt), lập từ dữ liệu OpenSubtitles 2018 — http://www.opensubtitles.org/
+Giấy phép: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+        https://creativecommons.org/licenses/by-sa/4.0/
+
+Thay đổi so với bản gốc: chuẩn hoá Unicode NFC, viết thường, cộng dồn các dòng trùng chữ,
+chỉ giữ chữ cái và chữ xuất hiện ≥ 20 lần. File vi_freq.txt (bản đã thay đổi) cũng theo CC BY-SA 4.0.
