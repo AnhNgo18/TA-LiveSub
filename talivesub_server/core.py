@@ -11,7 +11,7 @@ Việc (JSON) app gửi:
   kind "ocr": quét chữ thay cho máy chơi game. op "rec" (đọc chữ, ảnh RGB đã cắt), "det" (chỉ dò khung dòng chữ),
   "vi" (phụ đề tiếng Việt bằng Tesseract, ảnh BGRA), "warm" (nạp sẵn); png = ảnh PNG mã hoá base64; lang, centered.
   Trả TEXT_FINAL {"result": chữ, "boxes": [...], "words": n, "ms": thời gian quét}.
-  kind "chat" (TA-LiveDub, từ server 1.2): app tự soạn lời dặn (dịch theo lô 10 câu, giới hạn số chữ cho vừa khe
+  kind "chat" (cho app khác, từ server 1.2): app tự soạn lời dặn (dịch theo lô 10 câu, giới hạn số chữ cho vừa khe
   lồng tiếng) → server chỉ chạy model dịch đang dùng. system, user, max_tokens, max_seconds.
   Trả TEXT_FINAL {"result": chữ model trả về (chưa lọc), "ms"}; chạy trên hàng riêng (2 việc cùng lúc) để không
   chặn hàng dịch từng câu của TA-LiveSub.
@@ -65,10 +65,10 @@ OCR_CPU_THREADS = 4
 OCR_GPU_SLOWER_OK = 1.5    # card chậm hơn CPU tới 1,5 lần vẫn chọn card: đỡ tải CPU (VRM của main Xeon yếu)
 
 MAX_WORKERS = 2
-CHAT_WORKERS = 2            # TA-LiveDub dịch 2 lô cùng lúc (llama-server có nhiều khe)
+CHAT_WORKERS = 2            # việc "chat": dịch 2 lô cùng lúc (llama-server có nhiều khe)
 CHAT_MAX_TOKENS = 4096
 CHAT_MAX_SECONDS = 120
-LLAMA_CTX = 8192            # ngữ cảnh chung cho mọi khe: đủ cho 2 lô TA-LiveDub + câu của TA-LiveSub cùng lúc
+LLAMA_CTX = 8192            # ngữ cảnh chung cho mọi khe: đủ cho 2 lô "chat" + câu của TA-LiveSub cùng lúc
 FEATURES = ["pipeline", "translate", "speak", "ocr", "chat", "stream", "config"]
 OCR_DEVICES = ("auto", "gpu", "cpu")
 PARALLEL_MIN_THREADS = 16   # dưới mức này chia luồng ra chỉ làm từng câu chậm hơn tốc độ đọc
@@ -696,7 +696,7 @@ class Server:
         job.speech = dialogue.compose(lines, result) if (s.get("read_names") and lines) else result
         self._queue_speech(job)
 
-    # ------------------------------------------------------------------ chat (TA-LiveDub tự soạn lời dặn)
+    # ------------------------------------------------------------------ chat (app gửi sẵn lời dặn)
     def _chat_loop(self):
         while True:
             job = self._chat_q.get()

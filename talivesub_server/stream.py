@@ -5,7 +5,7 @@ server phải quay về app rồi mới đi dịch. Giờ cả chuỗi chạy tr
 Cách làm giống hệt engine.py của app (chế độ Máy này) để chữ đọc ra, câu bị bỏ qua, ngữ cảnh gửi kèm… như nhau.
 
 Mỗi câu được cấp một mã việc riêng (từ remote.SERVER_JOB_BASE) và đi qua đúng hàng dịch + hàng đọc của server như
-việc "pipeline" cũ, nên dịch/đọc của TA-LiveDub và app cũ không bị ảnh hưởng.
+việc "pipeline" cũ, nên việc "chat" và app cũ không bị ảnh hưởng.
 """
 import threading
 import time

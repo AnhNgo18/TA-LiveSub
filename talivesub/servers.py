@@ -115,7 +115,7 @@ WHISPER = LocalServer("bộ nghe giọng nói Whisper", 8090)
 
 
 def start_llama(data: Path, ctx: int = 4096):
-    """ctx: số token ngữ cảnh chung cho mọi khe (app: 4096; TA-LiveSub Server: 8192 để TA-LiveDub gửi lô 10 câu)."""
+    """ctx: số token ngữ cảnh chung cho mọi khe (app: 4096; TA-LiveSub Server: 8192 để app khác gửi lô 10 câu qua việc "chat")."""
     exe, model = llama_binary(data), gemma_model(data)
     if not exe or not model:
         raise RuntimeError('Chưa cài model dịch tích hợp. Bấm "Cài đặt model…" ở đầu cột cài đặt.')

@@ -1,4 +1,4 @@
-"""Tự dò LM Studio trên máy này và các máy khác trong mạng nhà (port từ remote_lm.py của TA LiveDub).
+"""Tự dò LM Studio trên máy này và các máy khác trong mạng nhà.
 
 Máy chạy LM Studio: tab Developer → Start Server + bật "Serve on Local Network" (cổng mặc định 1234).
 Mọi hàm đều chặn: gọi từ luồng nền.

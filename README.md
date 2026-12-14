@@ -3,7 +3,7 @@
 Dịch phụ đề game và video **theo thời gian thực** sang tiếng Việt rồi đọc lên bằng giọng AI.
 App đọc thẳng màn hình hoặc cửa sổ game trên chính máy: không cần OBS hay capture card.
 Có bản **Windows** (thư mục gốc của kho), bản **Mac** chip Apple (thư mục [`mac/`](mac)) và **TA-LiveSub Server**
-(chạy trên máy thứ hai trong nhà, dùng chung cho TA-LiveSub và app anh em TA-LiveDub).
+(chạy trên máy thứ hai trong nhà, dùng chung cho TA-LiveSub và các app khác).
 
 ## Tính năng
 
