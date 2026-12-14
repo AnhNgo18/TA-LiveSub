@@ -46,8 +46,10 @@ class VietnameseOCR:
 
 
 class OCREngine:
-    def __init__(self, model_dir: Path | None = None):
+    def __init__(self, model_dir: Path | None = None, use_dml: bool = False, threads: int = OCR_THREADS):
         self.model_dir = model_dir
+        self.use_dml = use_dml        # TA-LiveSub Server: quét trên card đồ hoạ (onnxruntime-directml)
+        self.threads = threads
         self._engines: dict[str, object] = {}
         self._lock = threading.Lock()
         self.vietnamese = VietnameseOCR()
@@ -62,8 +64,10 @@ class OCREngine:
                       # giọng đọc bị giật. Giới hạn cạnh DÀI 960 px: ~0,1 s, đọc đúng như cũ (đã thử en/ja/zh, 22 px, 4K).
                       "Det.limit_side_len": 960, "Det.limit_type": "max",
                       # Chừa CPU cho giọng đọc + model dịch.
-                      "EngineConfig.onnxruntime.intra_op_num_threads": OCR_THREADS,
+                      "EngineConfig.onnxruntime.intra_op_num_threads": self.threads,
                       "EngineConfig.onnxruntime.inter_op_num_threads": 1}
+            if self.use_dml:
+                params["EngineConfig.onnxruntime.use_dml"] = True
             if key == "ko":
                 params.update({"Rec.lang_type": LangRec.KOREAN, "Rec.ocr_version": OCRVersion.PPOCRV5,
                                "Rec.model_type": ModelType.MOBILE})
@@ -90,28 +94,47 @@ class OCREngine:
 
     def detect_subtitles(self, frame: np.ndarray):
         """Chỉ DÒ vị trí dòng chữ (không đọc) ở nửa dưới khung hình → khung phụ đề chuẩn hoá (xem autoroi)."""
-        from .autoroi import SEARCH_TOP, subtitle_boxes
+        from .autoroi import subtitle_boxes
+        crop, step, y0 = self.prep_detect(frame)
+        boxes = self.detect_boxes(crop)
+        if boxes is None:
+            return []
+        h, w = frame.shape[:2]
+        return subtitle_boxes(np.asarray(boxes) * step, w, h, y0)
+
+    @staticmethod
+    def prep_detect(frame: np.ndarray):
+        """Phần dưới khung hình (RGB, đã thu nhỏ) để dò chữ → (ảnh, hệ số thu nhỏ, dòng bắt đầu)."""
+        from .autoroi import SEARCH_TOP
         h, w = frame.shape[:2]
         y0 = int(h * SEARCH_TOP)
         step = 2 if w > 1600 else 1                   # 1080p trở lên: thu nhỏ một nửa, chữ phụ đề vẫn đủ to
-        crop = np.ascontiguousarray(frame[y0::step, ::step, 2::-1])
+        return np.ascontiguousarray(frame[y0::step, ::step, 2::-1]), step, y0
+
+    def detect_boxes(self, crop: np.ndarray):
+        """Dò khung dòng chữ trên ảnh RGB (không đọc chữ)."""
         with self._lock:
             out = self._engine("default")(crop, use_det=True, use_cls=False, use_rec=False)
-        boxes = getattr(out, "boxes", None)
-        if boxes is None:
-            return []
-        return subtitle_boxes(np.asarray(boxes) * step, w, h, y0)
+        return getattr(out, "boxes", None)
+
+    def prep_recognize(self, frame: np.ndarray, roi):
+        """Vùng quét → ảnh RGB sẵn sàng để đọc chữ (None nếu vùng quá nhỏ)."""
+        crop = self._crop(frame, roi)
+        if crop is None:
+            return None
+        crop = crop[:, :, 2::-1]                     # BGRA → RGB
+        if crop.shape[1] > 1600:                     # màn 2K/4K: thu nhỏ cho nhanh, chữ phụ đề vẫn đủ to
+            crop = crop[::2, ::2]
+        return np.ascontiguousarray(crop)
 
     def recognize(self, frame: np.ndarray, roi, lang: str, centered: bool = False) -> str:
         """frame: BGRA (cao, rộng, 4); roi: (x, y, w, h) 0..1 tính từ góc trên-trái.
         centered=True (vùng quét tự động): bỏ mảnh chữ lệch hẳn sang một bên (menu/nút bấm lọt vào mép vùng)."""
-        crop = self._crop(frame, roi)
-        if crop is None:
-            return ""
-        crop = crop[:, :, 2::-1]                     # BGRA → RGB
-        if crop.shape[1] > 1600:                     # màn 2K/4K: thu nhỏ cho nhanh, chữ phụ đề vẫn đủ to
-            crop = crop[::2, ::2]
-        crop = np.ascontiguousarray(crop)
+        crop = self.prep_recognize(frame, roi)
+        return "" if crop is None else self.recognize_rgb(crop, lang, centered)
+
+    def recognize_rgb(self, crop: np.ndarray, lang: str, centered: bool = False) -> str:
+        """Đọc chữ trên ảnh RGB đã cắt sẵn (TA-LiveSub Server nhận ảnh này từ app)."""
         with self._lock:
             # Ghi rõ cả 3 bước: RapidOCR NHỚ lựa chọn của lần gọi trước — sau lần chỉ dò vị trí (detect_subtitles,
             # use_rec=False) mà không ghi rõ thì các lần đọc sau trả về rỗng.

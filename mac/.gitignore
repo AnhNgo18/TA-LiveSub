@@ -1,0 +1,15 @@
+# Model và môi trường Python: lớn (~12 GB), không đổi, không cần sao lưu
+data/models/
+data/tts/venv/
+data/tts/vieneu-venv/
+__pycache__/
+
+# App đã build: tạo lại bằng ./build_app.sh
+build/
+
+# File rác của macOS
+.DS_Store
+dist/
+data/runtime/
+
+build-support/

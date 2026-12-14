@@ -27,6 +27,10 @@ def default_data_dir() -> Path:
 @dataclass
 class Settings:
     data_dir: str = ""
+    compute: str = "local"             # local: dịch + đọc trên máy này | remote: nhờ TA-LiveSub Server (máy ngoài)
+    remote_host: str = ""              # địa chỉ máy ngoài trong mạng nhà
+    ocr_where: str = "local"           # khi dùng máy ngoài: quét chữ (OCR) trên máy này hay nhờ máy ngoài quét
+    remote_ocr_device: str = "gpu"     # máy ngoài quét chữ (Dịch game) bằng card đồ hoạ (gpu) hay CPU (cpu)
     mode: str = "ocr"
     subtitle_action: str = "translate"   # translate | read | auto
     language: str = "en"

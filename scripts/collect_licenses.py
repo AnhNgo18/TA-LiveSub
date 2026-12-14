@@ -7,6 +7,7 @@
   phép của các thư viện C/C++ mà gói đã gói sẵn, ví dụ tesserocr, opencv, numpy, shapely)
 
 Chạy: .venv-build\\Scripts\\python.exe scripts\\collect_licenses.py [thư mục app, mặc định dist\\TA-LiveSub]
+(TA-LiveSub Server: scripts\\collect_licenses.py dist\\TA-LiveSub-Server)
 """
 import importlib.metadata as md
 import os
@@ -18,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "TA-LiveSub"
+EXE = APP / f"{APP.name}.exe"   # dist\TA-LiveSub\TA-LiveSub.exe, dist\TA-LiveSub-Server\TA-LiveSub-Server.exe
 INTERNAL = APP / "_internal"
 OUT = INTERNAL / "licenses"
 PATTERN = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT)", re.I)
@@ -30,7 +32,7 @@ def norm(name: str) -> str:
 def bundled_distributions() -> list:
     """Gói Python nằm trong app: đọc danh sách module trong TA-LiveSub.exe (PYZ) + các mục trong _internal."""
     from PyInstaller.archive.readers import CArchiveReader, ZlibArchiveReader
-    car = CArchiveReader(str(APP / "TA-LiveSub.exe"))
+    car = CArchiveReader(str(EXE))
     pyz_name = next(n for n in car.toc if n.endswith(".pyz"))
     tmp = Path(tempfile.mkdtemp()) / "app.pyz"
     tmp.write_bytes(car.extract(pyz_name))
@@ -51,7 +53,7 @@ def license_name(dist) -> str:
 
 
 def main():
-    if not (APP / "TA-LiveSub.exe").exists():
+    if not EXE.exists():
         sys.exit(f"Chưa có app đã đóng gói ở {APP} (chạy PyInstaller trước)")
     if OUT.exists():
         shutil.rmtree(OUT)

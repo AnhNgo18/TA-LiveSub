@@ -13,8 +13,6 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
-
 from .servers import NO_WINDOW
 
 IS_WINDOWS = sys.platform == "win32"
@@ -194,6 +192,7 @@ class NeuralVoiceServer:
         threading.Thread(target=run, daemon=True).start()
 
     def speak(self, text: str, speed: float, volume: float) -> None:
+        import numpy as np   # nạp khi cần: TA-LiveSub Server dùng danh sách giọng ở đây mà không cần numpy
         import sounddevice as sd
         self._cancel.clear()
         req = {"text": text, **(self.voice.request if self.voice else {})}

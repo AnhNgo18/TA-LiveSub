@@ -1,0 +1,16 @@
+# Thư viện của TA-LiveSub Server (máy chạy model trong mạng nhà). build-server.bat cài vào .venv-server riêng:
+# server quét chữ (OCR) bằng card đồ hoạ qua onnxruntime-directml, gói này không cài chung được với onnxruntime
+# (bản CPU) mà app TA-LiveSub dùng.
+PySide6-Essentials==6.12.0
+numpy==2.5.5
+rapidocr==3.10.0
+onnxruntime-directml==1.24.4
+opencv-python-headless==5.1.0.95
+shapely==2.2.0
+pyclipper==1.4.0
+pillow==13.0.0
+PyYAML==6.0.4
+omegaconf==2.4.0
+tesserocr==2.13.0
+certifi==2026.11.20
+pyinstaller==6.22.3

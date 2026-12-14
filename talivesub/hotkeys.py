@@ -15,14 +15,14 @@ from PySide6.QtCore import QObject, Signal
 
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x4000
 CS = MOD_CONTROL | MOD_SHIFT
-VK = {"F9": 0x78, "F10": 0x79, "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
+VK = {"F8": 0x77, "F9": 0x78, "F10": 0x79, "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
       "PRIOR": 0x21, "NEXT": 0x22, "HOME": 0x24, "END": 0x23}
 
 # tên → (phím, có lặp khi giữ phím không)
-MAIN_KEYS = {"snap": ("F9", False), "toggle": ("F10", False)}
+MAIN_KEYS = {"run": ("F8", False), "snap": ("F9", False), "toggle": ("F10", False)}
 ADJUST_KEYS = {"left": ("LEFT", True), "right": ("RIGHT", True), "up": ("UP", True), "down": ("DOWN", True),
                "taller": ("PRIOR", True), "shorter": ("NEXT", True), "wider": ("HOME", True), "narrower": ("END", True)}
-HELP = ("Ctrl+Shift+F9: đặt vùng quét theo phụ đề đang hiện · Ctrl+Shift+F10: hiện/ẩn khung vàng trên game "
+HELP = ("Ctrl+Shift+F8: Bắt đầu / Dừng · Ctrl+Shift+F9: đặt vùng quét theo phụ đề đang hiện · Ctrl+Shift+F10: hiện/ẩn khung vàng trên game "
         "(khi hiện: Ctrl+Shift+mũi tên dời khung, PgUp/PgDn cao/thấp, Home/End rộng/hẹp)")
 
 WM_HOTKEY, WM_QUIT, WM_APP = 0x0312, 0x0012, 0x8000

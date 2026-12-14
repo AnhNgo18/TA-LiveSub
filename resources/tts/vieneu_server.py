@@ -34,7 +34,9 @@ if device == "cuda":
             device = "cpu"
     except Exception:
         device = "cpu"
-tts = Vieneu(mode="v3turbo", precision="fp32", device=device)
+# Số luồng CPU cho ONNX: app để mặc định (0 = engine tự chọn, tối đa 8); TA-LiveSub Server đặt theo máy.
+threads = int(os.environ.get("TALIVESUB_VIENEU_THREADS") or 0)
+tts = Vieneu(mode="v3turbo", precision="fp32", device=device, threads=threads)
 voice_cache = {}
 tts.infer("Xin chào.", voice=tts.get_preset_voice(None), show_progress=False)  # làm nóng
 u32(1)

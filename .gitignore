@@ -1,7 +1,9 @@
 # Môi trường và kết quả build (tạo lại bằng build.bat)
 .venv/
 .venv-build/
-tools/
+.venv-server/
+.venv-*.old/
+/tools/
 build/
 dist/
 Output/

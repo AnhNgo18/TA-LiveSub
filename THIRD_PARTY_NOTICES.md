@@ -77,6 +77,7 @@ Các model **không nằm trong file cài và không nằm trong kho mã này**.
 | [NumPy](https://numpy.org) (gồm OpenBLAS) | 2.5.5 | BSD-3-Clause và các giấy phép đi kèm |
 | [OpenCV](https://opencv.org) — opencv-python-headless (gồm FFmpeg) | 5.1.0.95 | Apache-2.0 (FFmpeg: LGPL-2.1) |
 | [ONNX Runtime](https://onnxruntime.ai) | 1.32.0 | MIT |
+| [ONNX Runtime DirectML](https://onnxruntime.ai) — chỉ trong TA-LiveSub Server (gồm [DirectML](https://github.com/microsoft/DirectML) `DirectML.dll` của Microsoft) | 1.24.4 | MIT (DirectML.dll: giấy phép phân phối lại của Microsoft) |
 | [RapidOCR](https://github.com/RapidAI/RapidOCR) | 3.10.0 | Apache-2.0 |
 | Model OCR [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv6 / PP-OCRv5 (Baidu, qua RapidOCR) | — | Apache-2.0 |
 | [tesserocr](https://github.com/sirfz/tesserocr) (gồm [Tesseract](https://github.com/tesseract-ocr/tesseract), Leptonica, libpng, libjpeg-turbo, libtiff, libwebp, OpenJPEG, ICU, libiconv…) | 2.13.0 | MIT (Tesseract: Apache-2.0; Leptonica: BSD-2; libiconv: LGPL-2.1; còn lại theo từng giấy phép) |

@@ -1,6 +1,5 @@
 """Thành phần giao diện kiểu iOS: công tắc gạt, nút phân đoạn, thẻ nhóm; khung xem trước có vùng vàng;
 khung phụ đề nổi."""
-import numpy as np
 from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer,
                             Property, Signal)
 from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPainterPath, QPen
@@ -177,8 +176,9 @@ def soft_shadow(w: QWidget, blur=24, alpha=40, dy=4):
 
 # ======================================================================= xem trước + vùng vàng
 
-def frame_to_qimage(frame: np.ndarray) -> QImage:
+def frame_to_qimage(frame: "np.ndarray") -> QImage:
     """BGRA numpy → QImage (thu nhỏ cho xem trước đỡ tốn CPU)."""
+    import numpy as np   # nạp khi cần (TA-LiveSub Server dùng các nút ở đây mà không cần numpy)
     if frame.shape[1] > 1600:
         frame = frame[::2, ::2]
     frame = np.ascontiguousarray(frame)
@@ -492,3 +492,45 @@ class RoiOverlay(QWidget):
             p.drawRoundedRect(pill, 13, 13)
             p.setPen(yellow)
             p.drawText(pill, Qt.AlignCenter, self.message)
+
+
+class HotkeyToast(RoiOverlay):
+    """Thông báo nhỏ vài giây ở đầu màn hình khi bấm phím tắt trong game (vd. Ctrl+Shift+F8 Bắt đầu / Dừng).
+    Giống khung vàng: không nhận chuột/bàn phím, không lấy quyền điều khiển của game."""
+
+    def __init__(self):
+        super().__init__()
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.hide)
+
+    def flash(self, message: str, seconds: float = 2.5):
+        from PySide6.QtGui import QFontMetrics, QGuiApplication
+        self.message = message
+        f = QFont(self.font())
+        f.setPointSizeF(12)
+        f.setWeight(QFont.DemiBold)
+        w = QFontMetrics(f).horizontalAdvance(message) + 48
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        g = screen.geometry()
+        self.setGeometry(g.x() + (g.width() - w) // 2, g.y() + 40, w, 44)
+        if not self.isVisible():
+            self.show()
+            self._no_activate()
+        self.raise_()
+        self.update()
+        self._timer.start(int(seconds * 1000))
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        f = p.font()
+        f.setPointSizeF(12)
+        f.setWeight(QFont.DemiBold)
+        p.setFont(f)
+        r = QRectF(0, 0, self.width(), self.height())
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 0, 0, 200))
+        p.drawRoundedRect(r, 22, 22)
+        p.setPen(QColor("#FFD60A"))
+        p.drawText(r, Qt.AlignCenter, self.message)
