@@ -220,3 +220,93 @@ def warm_up(url: str, model: str, timeout: float = 120):
         raise TranslatorError(explain(LanError(str(r), net=net), url)) from None
     except (socket.timeout, TimeoutError):
         raise TranslatorError(f"LM Studio ở {host_of(url)} nạp model quá lâu (hơn {int(timeout)} s).") from None
+
+
+# ---------------------------------------------------------------- nạp / gỡ model (API riêng của LM Studio 0.4+)
+@dataclass
+class Loaded:
+    key: str            # tên model, vd "google/gemma-4-e4b"
+    instance: str       # mã bản đang nạp (thường trùng key) — dùng làm "model" khi gọi /v1/chat/completions
+
+
+def _post_json(url: str, body: dict, timeout: float):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with open_url(req, timeout) as r:
+            return json.loads(r.read(1_000_000).decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        detail = e.read(1500).decode("utf-8", "replace")
+        try:
+            err = json.loads(detail).get("error")
+            detail = (err.get("message") if isinstance(err, dict) else err) or detail
+        except (ValueError, AttributeError):
+            pass
+        raise LanError(str(detail)[:300], http=e.code) from None
+    except urllib.error.URLError as e:
+        r = e.reason
+        raise LanError(str(r), net="timeout" if isinstance(r, (socket.timeout, TimeoutError)) else "refused") from None
+    except (socket.timeout, TimeoutError):
+        raise LanError("timeout", net="timeout") from None
+
+
+def lm_catalog(url: str, timeout: float = 6):
+    """(model đang nạp, {tên model: dung lượng byte}) theo /api/v1/models. None = LM Studio cũ, không có API này."""
+    try:
+        data = get_json(base_of(url) + "/api/v1/models", timeout)
+    except LanError as e:
+        if e.http in (404, 405):
+            return None
+        raise
+    if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+        return None
+    loaded, sizes = [], {}
+    for m in data["models"]:
+        if not isinstance(m, dict) or m.get("type") != "llm" or not m.get("key"):
+            continue
+        sizes[m["key"]] = int(m.get("size_bytes") or 0)
+        for inst in m.get("loaded_instances") or []:
+            if isinstance(inst, dict) and inst.get("id"):
+                loaded.append(Loaded(m["key"], inst["id"]))
+    return loaded, sizes
+
+
+def unload(url: str, instance: str, timeout: float = 60):
+    _post_json(base_of(url) + "/api/v1/models/unload", {"instance_id": instance}, timeout)
+
+
+def load(url: str, model: str, context_length: int | None = None, timeout: float = 900) -> str:
+    """Nạp model, chờ tới khi xong; trả mã bản vừa nạp."""
+    body = {"model": model}
+    if context_length:
+        body["context_length"] = context_length
+    out = _post_json(base_of(url) + "/api/v1/models/load", body, timeout)
+    return (out or {}).get("instance_id") or model
+
+
+def switch_model(url: str, model: str, context_length: int | None = None, step=lambda text, size: None) -> str:
+    """Cho LM Studio chạy đúng một model: gỡ các model khác đang nạp (trả bộ nhớ card), rồi nạp model này
+    nếu chưa nạp. Trả tên dùng khi gọi dịch. LM Studio cũ (không có API nạp/gỡ): gọi thử để LM Studio tự nạp."""
+    try:
+        cat = lm_catalog(url)
+    except LanError as e:
+        raise TranslatorError(explain(e, url)) from None
+    if cat is None:
+        step(f"Đang nạp {model}", 0)
+        warm_up(url, model, timeout=600)
+        return model
+    loaded, sizes = cat
+    keep = next((m for m in loaded if m.key == model), None)
+    try:
+        for m in loaded:
+            if m is not keep:
+                step(f"Đang gỡ {m.key}", 0)
+                unload(url, m.instance)
+        if keep:
+            return keep.instance
+        step(f"Đang nạp {model}", sizes.get(model, 0))
+        return load(url, model, context_length)
+    except LanError as e:
+        if e.net or e.http in (401, 403):
+            raise TranslatorError(explain(e, url)) from None
+        raise TranslatorError(f"LM Studio ở {host_of(url)} báo lỗi với model \"{model}\": {e}") from None

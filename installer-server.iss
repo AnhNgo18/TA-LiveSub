@@ -1,6 +1,6 @@
 ﻿; Inno Setup: tạo file cài đặt TA-LiveSub-Server-Setup-<phiên bản>.exe từ dist\TA-LiveSub-Server.
 ; Chạy qua build-server.bat, không cần gọi tay. Cài lên máy chạy model (ví dụ máy có card đồ hoạ trong mạng nhà).
-#define AppVersion "1.3"
+#define AppVersion "1.3.1"
 
 [Setup]
 AppId={{B3F0A6D2-7C41-4E8A-9A55-2D9C61E4F7A3}

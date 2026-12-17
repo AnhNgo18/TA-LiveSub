@@ -193,6 +193,9 @@ class ServerWindow(QMainWindow):
         refresh.setFixedWidth(34)
         refresh.setToolTip("Tải lại danh sách model")
         self.lm_model_row = c.add_row("Model", _hbox(self.lm_model, refresh, spacing=4))
+        self.lm_state = _caption()
+        self.lm_state_row = c.add_row(None, self.lm_state)
+        self._lm_busy = False
         self.test_btn = _button("Thử dịch", self._test)
         self.test_label = _caption()
         self.test_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -299,6 +302,7 @@ class ServerWindow(QMainWindow):
         self.builtin_row.setVisible(not lm)
         self.lm_host_row.setVisible(lm)
         self.lm_model_row.setVisible(lm)
+        self.lm_state_row.setVisible(lm)
         self.tr_card.refresh_last()
         self.tr_note.setText(
             f"{lan_lm.SETUP_HINT} Khi dùng LM Studio, Gemma tích hợp được tắt để trả bộ nhớ card." if lm else
@@ -382,6 +386,12 @@ class ServerWindow(QMainWindow):
         tr = st["translator"]
         state = tr["state"].split(". ")[0]   # lỗi dài: chi tiết nằm ở mục Bộ dịch và Nhật ký
         self.tr_state.setText(f"{tr['name']} · {state}")
+        if tr["kind"] == "lmstudio":
+            self.lm_state.setText(tr["state"])
+            busy = bool(tr.get("busy"))
+            if self._lm_busy and not busy:
+                self._load_models()   # vừa nạp / gỡ xong: cập nhật dấu "đang chạy" trong danh sách
+            self._lm_busy = busy
         if tr["kind"] == "builtin":
             self.builtin_info.setText(
                 f"Gemma 3 4B đã cài ({tr['model']})." if tr["installed"] else
@@ -420,9 +430,14 @@ class ServerWindow(QMainWindow):
 
     # ------------------------------------------------------------------ bộ dịch
     def _apply_translator(self):
-        if self.server:
-            self.server.reset_translator()
-            self.server.warm_up(voices=False)
+        # Làm ở luồng nền: reset phải chờ lúc LM Studio đang nạp model dở (có khi cả phút), làm ngay trên
+        # giao diện thì cửa sổ server bị treo tới khi nạp xong.
+        srv = self.server
+        if srv:
+            def run():
+                srv.reset_translator()
+                srv.warm_up(voices=False)
+            threading.Thread(target=run, daemon=True).start()
 
     def _translator_changed(self, value):
         if value == self.cfg.get("translator"):
@@ -495,9 +510,9 @@ class ServerWindow(QMainWindow):
 
     def _on_models(self, models, err):
         self.lm_model.clear()
-        self.lm_model.addItem("Tự chọn (model đang nạp)", "")
+        self.lm_model.addItem("Tự chọn (model LM Studio đang chạy)", "")
         for m in models:
-            self.lm_model.addItem(m.id + (" · đang nạp" if m.loaded else ""), m.id)
+            self.lm_model.addItem(m.id + (" · đang chạy" if m.loaded else ""), m.id)
         want = self.cfg.get("lm_model", "")
         i = self.lm_model.findData(want)
         self.lm_model.setCurrentIndex(max(0, i))

@@ -87,6 +87,10 @@ def save_config(data: Path, cfg: dict) -> None:
     (data / "server.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2), "utf-8")
 
 
+class NoModel(RuntimeError):
+    """LM Studio chưa chạy model nào và người dùng chưa chọn model: chờ người dùng chọn, không phải lỗi."""
+
+
 @dataclass
 class Job:
     conn: "Connection"
@@ -152,6 +156,7 @@ class Server:
         self._translator_lock = threading.Lock()
         self._listener: socket.socket | None = None
         self.translator_state = "Chưa nạp"
+        self._tr_busy: tuple[str, float, int] | None = None   # (đang làm gì, lúc bắt đầu, dung lượng) khi LM Studio nạp/gỡ model
         self._ocr_q: queue.Queue[Job] = queue.Queue()
         self._ocr_engine = None
         self._ocr_lock = threading.Lock()
@@ -248,9 +253,13 @@ class Server:
             return {"kind": "builtin", "name": "Gemma 3 4B (tích hợp)", "model": m.stem if m else "",
                     "installed": m is not None, "state": self.translator_state}
         model = self.cfg.get("lm_model") or self.active_lm_model
+        state, busy = self.translator_state, self._tr_busy
+        if busy:
+            text, t0, size = busy
+            state = f"{text}{f' ({size / 1e9:.1f} GB)' if size else ''}… {int(time.monotonic() - t0)} giây"
         return {"kind": "lmstudio", "name": f"LM Studio · {model or 'chưa chọn model'}",
                 "model": self.cfg.get("lm_model", ""), "url": self.cfg.get("lm_url", ""), "installed": True,
-                "state": self.translator_state}
+                "state": state, "busy": busy is not None}
 
     def translator(self):
         """Tạo bộ dịch theo cấu hình; Gemma tích hợp thì bật llama-server (lần đầu mất vài giây nạp model)."""
@@ -265,18 +274,28 @@ class Server:
                                                                   disable_reasoning=True)
                 else:
                     url, model = self.cfg["lm_url"], self.cfg.get("lm_model", "")
-                    if not model:   # chưa chọn: dùng model LM Studio đang nạp, không có thì model đầu danh sách
+                    if not model:
+                        # "Tự chọn": chỉ dùng model LM Studio ĐANG chạy, không tự nạp model nào. Người dùng chọn
+                        # model trong danh sách thì mới nạp.
                         try:
                             models = lan_lm.fetch_models(url)
                         except Exception as e:   # noqa: BLE001
                             raise RuntimeError(lan_lm.explain(e, url)) from None
-                        if not models:
-                            raise RuntimeError("LM Studio chưa có model nào")
-                        model = next((m.id for m in models if m.loaded), models[0].id)
-                    self.translator_state = "LM Studio đang nạp model…"
-                    lan_lm.warm_up(url, model)
+                        model = next((m.id for m in models if m.loaded), "")
+                        if not model:
+                            raise NoModel("Chưa chọn model: chọn một model trong mục Bộ dịch")
+                        name = model
+                    else:
+                        # Chỉ để một model chạy: gỡ model cũ rồi nạp model đã chọn (hai model cùng lúc tràn bộ nhớ card).
+                        def step(text, size):
+                            self._tr_busy = (text, time.monotonic(), size)
+                            self.log(f"LM Studio: {text}")
+                        try:
+                            name = lan_lm.switch_model(url, model, LLAMA_CTX, step)
+                        finally:
+                            self._tr_busy = None
                     self.active_lm_model = model
-                    self._translator = OpenAICompatibleTranslator(url, None, model, disable_reasoning=True)
+                    self._translator = OpenAICompatibleTranslator(url, None, name, disable_reasoning=True)
                 self.translator_state = "Sẵn sàng"
             return self._translator
 
@@ -295,6 +314,8 @@ class Server:
                     t0 = time.perf_counter()
                     self.translator().translate(SAMPLE_LINES["en"], "en")
                     self.log(f"Bộ dịch sẵn sàng ({int((time.perf_counter() - t0) * 1000)} ms)")
+                except NoModel as e:
+                    self.translator_state = str(e)
                 except Exception as e:   # noqa: BLE001
                     self.translator_state = f"Lỗi: {e}"
                     self.log(f"Bộ dịch lỗi: {e}")
