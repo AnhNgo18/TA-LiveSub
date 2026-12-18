@@ -17,6 +17,7 @@ Có bản **Windows** (thư mục gốc của kho), bản **Mac** chip Apple (th
 - **Máy ngoài (mới ở 3.0)**: có máy thứ hai trong nhà thì cài **TA-LiveSub Server** lên đó để nó dịch và tạo giọng đọc.
   Máy chơi game chỉ quét chữ, hiện phụ đề và phát tiếng, nên nhẹ hơn. Máy ngoài tạo sẵn giọng câu sau trong lúc câu
   trước đang đọc, nên giữa các câu không còn khoảng lặng.
+- **Bản vá 3.1.1 / Mac 3.0.1 / Server 1.3.2 (18/12/2026)**: sửa lỗi cài giọng VieNeu báo `'tokenizers.Tokenizer' object has no attribute 'encode'` (thư viện tokenizers 1.0.0 ra ngày 16/12/2026 không tương thích với VieNeu; app nay khoá về bản cũ). Server 1.3.2 còn sửa phần LM Studio: chỉ nạp model khi bạn chọn, đổi model thì tự gỡ model cũ.
 - **Mới ở 3.1**: máy chơi game chỉ gửi ảnh vùng phụ đề, máy ngoài tự quét chữ → dịch → đọc rồi gửi tiếng về
   (độ trễ thấp hơn). Chỉnh máy ngoài ngay trong app: quét chữ bằng CPU hay card đồ hoạ, số nhân CPU và số giọng
   đọc cùng lúc (máy chạy server không cần màn hình). Phím tắt **Ctrl+Shift+F8** để Bắt đầu / Dừng ngay trong game.
@@ -25,7 +26,7 @@ Có bản **Windows** (thư mục gốc của kho), bản **Mac** chip Apple (th
 
 ### Bản Windows
 
-1. Vào mục **[Releases](../../releases)** của trang này, tải file **`TA-LiveSub-Setup-3.1.exe`**.
+1. Vào mục **[Releases](../../releases)** của trang này, tải file **`TA-LiveSub-Setup-3.1.1.exe`**.
 2. Chạy file cài. App cài cho riêng tài khoản đang dùng, không cần quyền Admin. Nếu Windows SmartScreen cảnh báo,
    bấm **More info → Run anyway** (app chưa mua chứng chỉ ký số). Mã nguồn đầy đủ nằm ngay trong kho này.
 3. Lần đầu mở, trang **Cài đặt model** tự hiện:
@@ -41,7 +42,7 @@ Có bản **Windows** (thư mục gốc của kho), bản **Mac** chip Apple (th
 
 ### Bản Mac
 
-1. Tải **`TA-LiveSub-3.0.0.dmg`** ở mục Releases, mở ra, kéo **TA-LiveSub** vào **Applications**.
+1. Tải **`TA-LiveSub-3.0.1.dmg`** ở mục Releases, mở ra, kéo **TA-LiveSub** vào **Applications**.
 2. Mở app lần đầu, macOS sẽ chặn (app chưa đăng ký với Apple): vào **System Settings → Privacy & Security**, kéo
    xuống, bấm **Open Anyway** rồi nhập mật khẩu máy. Từ lần sau mở bình thường.
 3. App hỏi quyền **Ghi màn hình** và **Mạng cục bộ** thì bấm **Cho phép**. Bản Mac quét chữ bằng bộ OCR có sẵn của
@@ -51,7 +52,7 @@ Yêu cầu: Mac chip Apple (M1 trở lên), macOS 14 trở lên.
 
 ### TA-LiveSub Server (máy ngoài)
 
-Tải **`TA-LiveSub-Server-Setup-1.3.exe`** và cài trên máy Windows thứ hai trong nhà (xem mục "Dùng máy ngoài" bên
+Tải **`TA-LiveSub-Server-Setup-1.3.2.exe`** và cài trên máy Windows thứ hai trong nhà (xem mục "Dùng máy ngoài" bên
 dưới). Tường lửa Windows hỏi thì cho phép mạng **Private** (cổng 8765), để máy kia tìm thấy server.
 
 ## Cách dùng
@@ -66,7 +67,7 @@ dưới). Tường lửa Windows hỏi thì cho phép mạng **Private** (cổng
 **Serve on Local Network** (cổng 1234). Trong TA-LiveSub chọn **Bộ dịch → Model local → LM Studio**: app tự dò và chọn máy,
 hoặc bấm **Tìm máy** để dò lại.
 
-**Dùng máy ngoài (TA-LiveSub Server):** trên máy thứ hai, cài **`TA-LiveSub-Server-Setup-1.3.exe`** rồi cài model
+**Dùng máy ngoài (TA-LiveSub Server):** trên máy thứ hai, cài **`TA-LiveSub-Server-Setup-1.3.2.exe`** rồi cài model
 dịch và giọng đọc ngay trong cửa sổ server. Trong TA-LiveSub, chọn **Dịch và đọc trên → Máy ngoài**: app tự dò máy
 chạy server trong mạng nhà (hoặc gõ IP máy đó). Bộ dịch chọn trên server; giọng đọc chọn trong app, tiếng phát ra loa
 máy đang chơi game. Muốn máy chơi game nhẹ hơn nữa thì chọn thêm **Quét chữ (OCR) → Máy ngoài**: máy chơi game
@@ -89,8 +90,8 @@ rồi thêm **Tiếng Việt**.
 1. Tải mã nguồn (nút **Code → Download ZIP**, hoặc `git clone`).
 2. Bấm đúp **`build.bat`**. Lần đầu cần mạng, mất khoảng 5–15 phút. Script tự tải Python riêng, thư viện,
    PyInstaller và Inno Setup vào thư mục `tools`, không cài gì vào hệ thống.
-3. Xong, thư mục `Output` có **`TA-LiveSub-Setup-3.1.exe`**. File cài server: bấm đúp **`build-server.bat`**
-   (chạy sau `build.bat`) → **`TA-LiveSub-Server-Setup-1.3.exe`**.
+3. Xong, thư mục `Output` có **`TA-LiveSub-Setup-3.1.1.exe`**. File cài server: bấm đúp **`build-server.bat`**
+   (chạy sau `build.bat`) → **`TA-LiveSub-Server-Setup-1.3.2.exe`**.
 
 Chạy thử từ mã nguồn (không đóng gói): `python -m talivesub` trong thư mục này, sau khi `pip install -r requirements.txt`.
 

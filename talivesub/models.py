@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import time
 
 APP_NAME = "TA-LiveSub"
-VERSION = "3.1"
+VERSION = "3.1.1"
 
 MODES = {"ocr": "OCR màn hình", "audio": "Âm thanh"}
 

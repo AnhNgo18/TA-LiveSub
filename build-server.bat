@@ -2,7 +2,7 @@
 rem ============================================================
 rem  Tao file cai dat TA-LiveSub Server (may chay model trong mang nha).
 rem  Can chay build.bat it nhat mot lan truoc (tao tools\, .venv-build, build\icon.ico).
-rem  Ket qua: Output\TA-LiveSub-Server-Setup-1.3.1.exe
+rem  Ket qua: Output\TA-LiveSub-Server-Setup-1.3.2.exe
 rem  Server dung moi truong Python rieng (.venv-server): co onnxruntime-directml de quet chu bang card do hoa.
 rem ============================================================
 setlocal

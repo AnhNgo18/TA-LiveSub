@@ -35,6 +35,15 @@ GEMMA_URL = f"{HF}/lmstudio-community/gemma-3-4B-it-qat-GGUF/resolve/main/{GEMMA
 GEMMA_BYTES = 2_363_511_904
 PIPER_PACKAGE = "piper-tts==1.8.0"
 VIENEU_PACKAGE = "vieneu==3.8.5"
+# VieNeu chỉ đòi tokenizers>=0.20, không chặn bản trên. tokenizers 1.0.0 (16/12/2026) bỏ Tokenizer.encode nên
+# VieNeu cài mới bị lỗi "'tokenizers.Tokenizer' object has no attribute 'encode'": khoá về 0.x (đã thử với 0.23.3).
+VIENEU_PINS = ["tokenizers>=0.20,<1.0"]
+
+
+def _vieneu_venv_ok(venv: Path) -> bool:
+    """False nếu môi trường VieNeu đang có tokenizers 1.x (cài sau 16/12/2026): coi như chưa cài để người dùng bấm
+    cài lại, lần cài lại sẽ hạ tokenizers về 0.x."""
+    return not any(venv.glob("**/site-packages/tokenizers-1.*.dist-info"))
 
 
 # Chỉ dùng giọng có giấy phép rõ ràng, cho phép dùng thương mại (xem THIRD_PARTY_NOTICES.md).
@@ -142,7 +151,8 @@ def is_installed(key: str, data: Path) -> bool:
                         (data / "models" / "piper" / f"{f}.onnx.json").exists() for f, _, _ in PIPER_VOICES))
     if key == "vieneu":
         return (venv_python(data, "vieneu-venv").exists() and (data / "tts" / "vieneu_server.py").exists()
-                and (data / "models" / "hf" / "hub" / VIENEU_REPO).exists())
+                and (data / "models" / "hf" / "hub" / VIENEU_REPO).exists()
+                and _vieneu_venv_ok(data / "tts" / "vieneu-venv"))
     if key == "vieneu_gpu":
         return is_installed("vieneu", data) and vieneu_gpu_ready(data)
     if key == "llm":
@@ -211,7 +221,7 @@ class SetupManager:
     def _install_vieneu(self):
         self._python("vieneu")
         # Bản ONNX/CPU (mặc định). Bản chạy trên card là mục riêng "vieneu_gpu" (tuỳ chọn, +3,5 GB).
-        self._venv("vieneu-venv", VIENEU_PACKAGE, "vieneu")
+        self._venv("vieneu-venv", VIENEU_PACKAGE, "vieneu", VIENEU_PINS)
         self._copy_script("vieneu_server.py")
         hf = self.data / "models" / "hf"
         hf.mkdir(parents=True, exist_ok=True)
@@ -229,7 +239,7 @@ class SetupManager:
             self._install_vieneu()
         self.on_state("vieneu_gpu", "Cài PyTorch CUDA (~3,4 GB, có thể mất 5–15 phút)…", None, "working")
         self._pip(venv_python(self.data, "vieneu-venv"),
-                  [VIENEU_PACKAGE.replace("vieneu==", "vieneu[cuda]=="), "--extra-index-url", TORCH_CUDA_INDEX])
+                  [VIENEU_PACKAGE.replace("vieneu==", "vieneu[cuda]=="), *VIENEU_PINS, "--extra-index-url", TORCH_CUDA_INDEX])
         hf = self.data / "models" / "hf"
         code = ("import torch\n"
                 "assert torch.cuda.is_available(), 'PyTorch không nhận card NVIDIA (cập nhật driver card rồi thử lại)'\n"
@@ -271,7 +281,7 @@ class SetupManager:
         tgz.unlink(missing_ok=True)
         return py
 
-    def _venv(self, name, package, key):
+    def _venv(self, name, package, key, extra=()):
         py = self._python(key)
         venv = self.data / "tts" / name
         if not venv_python(self.data, name).exists():
@@ -279,7 +289,7 @@ class SetupManager:
             (self.data / "tts").mkdir(parents=True, exist_ok=True)
             self._exec([str(py), "-m", "venv", str(venv)])
         self.on_state(key, f"Cài thư viện {package} (có thể mất vài phút)…", None, "working")
-        self._pip(venv_python(self.data, name), [package])
+        self._pip(venv_python(self.data, name), [package, *extra])
 
     def _pip(self, python: Path, args: list[str]):
         """pip install; lỗi (thường là chứng chỉ SSL trên máy thiếu chứng chỉ gốc) thì thử lại bằng bộ chứng chỉ

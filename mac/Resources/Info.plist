@@ -8,7 +8,7 @@
     <key>CFBundleIdentifier</key><string>local.livesub.translator</string>
     <key>CFBundleExecutable</key><string>LiveSub</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>3.0.0</string>
+    <key>CFBundleShortVersionString</key><string>3.0.1</string>
     <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>

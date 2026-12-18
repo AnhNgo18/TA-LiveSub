@@ -1,6 +1,6 @@
 ﻿; Inno Setup: tạo file cài đặt TA-LiveSub-Setup-<phiên bản>.exe từ dist\TA-LiveSub.
 ; Chạy qua build.bat, không cần gọi tay.
-#define AppVersion "3.1"
+#define AppVersion "3.1.1"
 
 [Setup]
 AppId={{6E1C4F0B-5B1A-4C1E-9D2B-7A0E2F8C3D11}

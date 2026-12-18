@@ -29,6 +29,11 @@ CẦN THÊM GÌ ĐỂ DÙNG ĐẦY ĐỦ
 - Model dịch có sẵn và giọng Neural (Piper, VieNeu): mở app, bấm "Cài đặt model…" ở đầu cột
   bên trái, chọn mục cần cài rồi bấm Cài. Chưa cài giọng Neural thì app tự dùng giọng Apple.
 
+CÓ GÌ MỚI Ở BẢN 3.0.1
+- Sửa lỗi cài giọng VieNeu báo "'tokenizers.Tokenizer' object has no attribute 'encode'". Ngày 16/12/2026
+  thư viện tokenizers ra bản 1.0.0 không tương thích với VieNeu; app nay khoá về bản cũ chạy ổn định.
+  Ai đã gặp lỗi: cài bản này rồi mở "Cài đặt model…", bấm cài lại giọng VieNeu.
+
 CÓ GÌ MỚI Ở BẢN 3.0.0 (cùng tính năng với TA-LiveSub 3.0 cho Windows)
 - "Dịch và đọc trên: Máy này | Máy ngoài": có máy thứ hai trong nhà chạy TA-LiveSub Server thì để máy đó
   dịch và tạo giọng đọc. Mac chỉ quét chữ, hiện phụ đề và phát tiếng; giữa các câu không còn khoảng lặng.
